@@ -1,15 +1,19 @@
 name: Deploy Operation DarkLeaf demo to GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   build:
     environment:
@@ -19,12 +23,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure Pages
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Validate public site
+        shell: bash
+        run: |
+          test -s index.html
+          grep -q '<title>Operation DarkLeaf' index.html
+          ! grep -Eqi 'Spr1ng#Backup2026|FLAG\\{br1ghtleaf_pwn3d_by_darkleaf\\}|update\\.darkleaf-c2\\.net' index.html README.md CASE_STUDY.md PUBLICATION_SAFETY.md
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
