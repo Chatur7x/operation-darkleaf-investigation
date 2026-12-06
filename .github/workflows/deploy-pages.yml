@@ -26,7 +26,7 @@ jobs:
           python - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
-          import sys
+          import re
 
           required = [
               "index.html",
@@ -44,16 +44,16 @@ jobs:
           class PageCheck(HTMLParser):
               def __init__(self):
                   super().__init__()
-                  self.title_depth = 0
+                  self.in_title = False
                   self.title = []
               def handle_starttag(self, tag, attrs):
                   if tag.lower() == "title":
-                      self.title_depth += 1
+                      self.in_title = True
               def handle_endtag(self, tag):
-                  if tag.lower() == "title" and self.title_depth:
-                      self.title_depth -= 1
+                  if tag.lower() == "title":
+                      self.in_title = False
               def handle_data(self, data):
-                  if self.title_depth:
+                  if self.in_title:
                       self.title.append(data)
 
           parser = PageCheck()
@@ -61,28 +61,39 @@ jobs:
           if "Operation DarkLeaf" not in "".join(parser.title):
               raise SystemExit("index.html title is missing or incorrect")
 
-          public_files = [Path(p) for p in required if Path(p).is_file()]
-          forbidden = [
-              "Spr1ng#Backup2026",
-              "FLAG{br1ghtleaf_pwn3d_by_darkleaf}",
-              "update.darkleaf-c2.net",
-              "dXBkYXRlLmRhcmtsZWFmLWMyLm5ldA==",
+          secret_patterns = [
+              re.compile(r"(?im)\\bFLAG\\{[^}]+\\}"),
+              re.compile(r"(?im)\\bPASS\\s+(?!\\[REDACTED\\]|\\[WITHHELD\\])\\S+"),
+              re.compile(r"(?im)\\bpassword\\s*[:=]\\s*(?!\\[REDACTED\\]|\\[WITHHELD\\])\\S+"),
+              re.compile(r"(?im)\\bX-Update\\s*:\\s*[A-Za-z0-9+/]{16,}={0,2}"),
+              re.compile(r"(?i)\\b[a-z0-9-]+-c2\\.[a-z]{2,}\\b"),
           ]
-          for path in public_files:
-              content = path.read_text(encoding="utf-8")
-              for indicator in forbidden:
-                  if indicator in content:
-                      raise SystemExit(f"Private challenge indicator found in {path.name}")
+          text_suffixes = {
+              ".html", ".md", ".txt", ".json", ".yml", ".yaml",
+              ".js", ".css", ".py", ".xml", ".svg"
+          }
+          workflow_path = Path(".github/workflows/deploy-pages.yml")
+          for path in Path(".").rglob("*"):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              if path == workflow_path or path.suffix.lower() not in text_suffixes:
+                  continue
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for pattern in secret_patterns:
+                  if pattern.search(content):
+                      raise SystemExit(f"Potential private challenge material found in {path}")
 
-          forbidden_names = {
-              "lecture-file.pcap", "lecture-file.log", "lecture-file.img",
-              "evidence_network.pcap", "evidence_auth.log", "evidence_disk.img",
+          forbidden_suffixes = {
+              ".pcap", ".pcapng", ".img", ".dd", ".raw", ".e01", ".log", ".zip"
           }
           for path in Path(".").rglob("*"):
               if not path.is_file() or ".git" in path.parts:
                   continue
-              if path.name in forbidden_names or path.suffix.lower() in {".pcap", ".img"}:
-                  raise SystemExit(f"Raw challenge evidence must stay private: {path}")
+              if path.suffix.lower() in forbidden_suffixes:
+                  raise SystemExit(f"Private evidence or archive must stay out of the public repo: {path}")
 
-          print("Public site, required documents, and disclosure checks passed.")
+          print("Public site, required documents, secret-pattern checks and evidence-file checks passed.")
           PY
