@@ -1,46 +1,88 @@
-name: Deploy Operation DarkLeaf demo to GitHub Pages
+name: Validate Operation DarkLeaf public release
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: public-release-validation
   cancel-in-progress: true
 
 jobs:
-  build:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Validate public site
+      - name: Validate static site and publication safety
         shell: bash
         run: |
-          test -s index.html
-          grep -q '<title>Operation DarkLeaf' index.html
-          ! grep -Eqi 'Spr1ng#Backup2026|FLAG\\{br1ghtleaf_pwn3d_by_darkleaf\\}|update\\.darkleaf-c2\\.net' index.html README.md CASE_STUDY.md PUBLICATION_SAFETY.md
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import sys
 
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
+          required = [
+              "index.html",
+              "README.md",
+              "CASE_STUDY.md",
+              "PUBLICATION_SAFETY.md",
+              "SECURITY.md",
+              "vercel.json",
+          ]
+          for name in required:
+              path = Path(name)
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty required file: {name}")
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          class PageCheck(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.title_depth = 0
+                  self.title = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "title":
+                      self.title_depth += 1
+              def handle_endtag(self, tag):
+                  if tag.lower() == "title" and self.title_depth:
+                      self.title_depth -= 1
+              def handle_data(self, data):
+                  if self.title_depth:
+                      self.title.append(data)
+
+          parser = PageCheck()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if "Operation DarkLeaf" not in "".join(parser.title):
+              raise SystemExit("index.html title is missing or incorrect")
+
+          public_files = [Path(p) for p in required if Path(p).is_file()]
+          forbidden = [
+              "Spr1ng#Backup2026",
+              "FLAG{br1ghtleaf_pwn3d_by_darkleaf}",
+              "update.darkleaf-c2.net",
+              "dXBkYXRlLmRhcmtsZWFmLWMyLm5ldA==",
+          ]
+          for path in public_files:
+              content = path.read_text(encoding="utf-8")
+              for indicator in forbidden:
+                  if indicator in content:
+                      raise SystemExit(f"Private challenge indicator found in {path.name}")
+
+          forbidden_names = {
+              "lecture-file.pcap", "lecture-file.log", "lecture-file.img",
+              "evidence_network.pcap", "evidence_auth.log", "evidence_disk.img",
+          }
+          for path in Path(".").rglob("*"):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              if path.name in forbidden_names or path.suffix.lower() in {".pcap", ".img"}:
+                  raise SystemExit(f"Raw challenge evidence must stay private: {path}")
+
+          print("Public site, required documents, and disclosure checks passed.")
+          PY
