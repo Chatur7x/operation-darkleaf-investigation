@@ -36,14 +36,14 @@ The original analysis used Python 3 standard-library parsers, PowerShell hashing
 
 This public edition excludes the original PCAP, SSH log, disk image, raw evidence screenshots, FTP password, recovery flag and full decoded C2 domain. Exact infrastructure indicators are masked. Keep the complete challenge evidence and assessment submission private.
 
-## Deploy
+## Hosting and CI
 
-### Vercel
+The public demo is hosted on Vercel:
 
-Import this repository as a static project. No build command or install command is required. The root directory is the site output.
+https://operation-darkleaf-investigation-three.vercel.app
 
-### GitHub Pages
+The production URL has been checked over HTTP and its HTML matches the repository's `main` branch. GitHub Actions validates the static page and checks that private challenge indicators and raw evidence files are not published.
 
-The workflow at `.github/workflows/deploy-pages.yml` deploys the repository root on pushes to `main`. In repository Settings → Pages, set the source to **GitHub Actions**.
+## Challenge report
 
-Only the three supplied challenge evidence files were analysed. No live target, third-party device or external network was accessed.
+The full graded submission contains challenge credentials, infrastructure indicators and the recovery flag. Keep that PDF and the original evidence private until grading is complete. The public repository contains only the redacted portfolio case study.
