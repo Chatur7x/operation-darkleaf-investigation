@@ -2,6 +2,10 @@
 
 A redacted, interactive digital forensics and incident response case study based on the fictional BrightLeaf Organics environment.
 
+## Live demo
+
+https://operation-darkleaf-investigation-three.vercel.app
+
 ## Run locally
 
 Open `index.html` in a browser, or run:
